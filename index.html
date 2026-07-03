@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Heart Animation for My Baby</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #020813; /* Deep midnight blue background */
+            font-family: 'Arial', sans-serif;
+        }
+        /* Background Image Setup */
+        #bg-image {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            /* Swapped to a romantic, starry deep blue Unsplash image */
+            background-image: url('https://images.unsplash.com/photo-1506318137071-a8e063b4bec0?q=80&w=1920');
+            background-size: cover;
+            background-position: center;
+            opacity: 0.25; /* Blends the image into the dark blue theme */
+            z-index: 0;
+        }
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        /* Center Text Styling & Pop-up Animation */
+        .message-container {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            z-index: 2;
+            width: 90%;
+            max-width: 600px;
+            pointer-events: none;
+        }
+        .main-text {
+            font-size: 2.5rem;
+            color: #4da6ff; /* Neon Ice Blue */
+            font-weight: bold;
+            text-shadow: 0 0 15px rgba(77, 166, 255, 0.7);
+            margin-bottom: 15px;
+            opacity: 0;
+            transform: scale(0.5);
+            animation: popIn 1.2s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards 2s;
+        }
+        .sub-text {
+            font-size: 1.3rem;
+            color: #ffffff;
+            text-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+            opacity: 0;
+            transform: scale(0.5);
+            animation: popIn 1.2s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards 3s;
+        }
+        /* Keyframe for the pop-up spring effect */
+        @keyframes popIn {
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+        /* Hidden SVG path used to calculate the heart shape coordinates */
+        #heart-path {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="bg-image"></div>
+    <div id="canvas-container"></div>
+
+    <div class="message-container">
+        <div class="main-text">Wake up my Baby😘</div>
+        <div class="sub-text">I want to remind you..that am in love with you 😙</div>
+    </div>
+
+    <svg id="heart-path" viewBox="0 0 600 600">
+        <path d="M300,180 C300,180 240,60 140,60 C40,60 20,160 20,220 C20,340 160,440 300,540 C440,440 580,340 580,220 C580,160 560,60 460,60 C360,60 300,180 300,180 Z"/>
+    </svg>
+
+    <script>
+        // --- 1. Setup Three.js Scene ---
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 1, 1000);
+        camera.position.z = 500;
+
+        const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        container.appendChild(renderer.domElement);
+
+        // --- 2. Extract Coordinates from SVG Path ---
+        const path = document.querySelector("#heart-path path");
+        const length = path.getTotalLength();
+        const vertices = [];
+
+        const tl = gsap.timeline();
+
+        for (let i = 0; i < length; i += 0.2) {
+            const point = path.getPointAtLength(i);
+            const vector = new THREE.Vector3(point.x, -point.y, 0);
+
+            vector.x += (Math.random() - 0.5) * 25;
+            vector.y += (Math.random() - 0.5) * 25;
+            vector.z += (Math.random() - 0.5) * 50;
+
+            vertices.push(vector);
+
+            tl.from(vector, {
+                x: 600 / 2,
+                y: -552 / 2,
+                z: 0,
+                ease: "power2.inOut",
+                duration: gsap.utils.random(2, 4)
+            }, i * 0.0015);
+        }
+
+        // --- 3. Build Particle Geometry and Materials ---
+        const geometry = new THREE.BufferGeometry().setFromPoints(vertices);
+        
+        const pCanvas = document.createElement('canvas');
+        pCanvas.width = 16;
+        pCanvas.height = 16;
+        const ctx = pCanvas.getContext('2d');
+        const gradient = ctx.createRadialGradient(8, 8, 0, 8, 8, 8);
+        gradient.addColorStop(0, 'rgba(255, 255, 255, 1)');
+        gradient.addColorStop(1, 'rgba(77, 166, 255, 0)'); /* Updated gradient to fade into blue */
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, 16, 16);
+        const pTexture = new THREE.CanvasTexture(pCanvas);
+
+        const material = new THREE.PointsMaterial({
+            color: 0x3399ff, // Soft electric blue particles
+            size: 3.5,
+            map: pTexture,
+            blending: THREE.AdditiveBlending,
+            transparent: true,
+            depthWrite: false
+        });
+
+        const particleSystem = new THREE.Points(geometry, material);
+        particleSystem.position.set(-300, 280, 0); 
+        scene.add(particleSystem);
+
+        // --- 4. Render and Responsiveness loop ---
+        function animate() {
+            requestAnimationFrame(animate);
+            geometry.setFromPoints(vertices);
+            
+            particleSystem.rotation.y = Math.sin(Date.now() * 0.0005) * 0.1;
+            
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
